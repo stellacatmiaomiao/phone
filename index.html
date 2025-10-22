@@ -1,0 +1,459 @@
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>模拟iPhone 15 Pro - 究极毕业版</title>
+    <style>
+        /* 
+         * 全局样式与背景设计
+        */
+        :root {
+            --iphone-width: 393px;
+            --iphone-height: 852px;
+            --iphone-border-radius: 54px;
+            --dock-bg: rgba(255, 255, 255, 0.2);
+        }
+
+        html { scroll-behavior: smooth; }
+        body {
+            margin: 0;
+            padding: 20px;
+            font-family: -apple-system, BlinkMacSystemFont, "San Francisco", "Helvetica Neue", "Arial", sans-serif;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            background-size: cover;
+            background-attachment: fixed;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow: hidden;
+            box-sizing: border-box;
+        }
+
+        /* 
+         * iPhone 框架样式
+        */
+        .iphone-x {
+            position: relative;
+            width: var(--iphone-width);
+            height: var(--iphone-height);
+            background-color: #111;
+            border-radius: var(--iphone-border-radius);
+            box-shadow: 
+                inset 0 0 15px rgba(0,0,0,0.5),
+                0 25px 50px -12px rgba(0,0,0,0.5);
+            border: 12px solid #000;
+            padding: 5px;
+            box-sizing: border-box;
+            transition: transform 0.3s ease-in-out;
+            user-select: none;
+        }
+
+        /* 
+         * iPhone 屏幕总容器
+        */
+        .iphone-x .screen {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            background-image: url('https://images.unsplash.com/photo-1576672343992-06a44445853a?q=80&w=2487&auto=format&fit=crop');
+            background-size: cover;
+            background-position: center;
+            border-radius: 40px;
+            overflow: hidden;
+        }
+
+        /* 
+         * "刘海" (Notch) 设计
+        */
+        .iphone-x .notch {
+            position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+            width: 160px; height: 30px; background-color: #111;
+            border-bottom-left-radius: 20px; border-bottom-right-radius: 20px; z-index: 100;
+        }
+
+        /* 
+         * 滑动容器与页面结构 - 现在使用 transform: translateY() 来切换锁屏和主屏幕
+         * 锁屏和主屏垂直堆叠，通过 translateY 切换
+        */
+        .screen-swiper { 
+            display: flex; 
+            flex-direction: column; /* 垂直堆叠 */
+            width: 100%; 
+            height: 200%; /* 两个屏幕的高度 */
+            transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1); 
+        }
+        .screen-page { 
+            width: 100%; 
+            height: 50%; /* 每个页面占据 swiper 的 50% 高度 */
+            flex-shrink: 0; 
+            display: flex; 
+            flex-direction: column; 
+        }
+        
+        /* 
+         * 锁屏界面样式
+        */
+        .lock-screen { padding: 100px 30px 40px; box-sizing: border-box; color: #fff; text-shadow: 0 2px 5px rgba(0,0,0,0.4); justify-content: space-between; }
+        .lock-screen-time .time { font-size: 80px; font-weight: 200; letter-spacing: 2px; }
+        .lock-screen-time .date { font-size: 20px; font-weight: 400; }
+        .lock-screen-footer { display: flex; justify-content: space-between; align-items: center; }
+        .lock-screen-footer .unlock-text { flex-grow: 1; text-align: center; font-size: 16px; font-weight: 500; animation: pulse 2s infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
+        .shortcut-button { width: 50px; height: 50px; background-color: rgba(0, 0, 0, 0.3); border-radius: 50%; display: flex; justify-content: center; align-items: center; cursor: pointer; }
+        .shortcut-button svg { width: 24px; height: 24px; fill: #fff; }
+
+        /* 
+         * 主屏幕内容区域 (图标网格)
+        */
+        .main-screen { flex: 1; padding: 50px 20px 20px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px 15px; align-content: flex-start; }
+        .app-icon { display: flex; flex-direction: column; align-items: center; text-decoration: none; cursor: pointer; transition: transform 0.2s cubic-bezier(0.25, 0.46, 0.45, 0.94); }
+        .app-icon:active { transform: scale(0.92); }
+        .app-icon .icon-bg { width: 64px; height: 64px; border-radius: 15px; margin-bottom: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); display: flex; justify-content: center; align-items: center; overflow: hidden; }
+        .app-icon .icon-bg svg, .app-icon .icon-bg img { width: 100%; height: 100%; object-fit: cover; }
+        .app-icon .app-name { color: #fff; font-size: 12px; text-shadow: 0 1px 2px rgba(0,0,0,0.5); width: 100%; text-align: center; white-space: nowrap; }
+
+        /* 
+         * Dock 栏与页面指示器
+        */
+        .home-footer { 
+            position: absolute; 
+            bottom: 0; left: 0; right: 0; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            z-index: 50; 
+            padding-bottom: 8px; 
+            pointer-events: none; /* 默认不接受点击，除非显示 */
+        }
+        .dock { 
+            width: calc(100% - 20px); 
+            height: 90px; 
+            background: var(--dock-bg); 
+            backdrop-filter: blur(15px); 
+            -webkit-backdrop-filter: blur(15px); 
+            border-radius: 25px; 
+            display: grid; 
+            grid-template-columns: repeat(4, 1fr); 
+            align-items: center; 
+            padding: 0 10px; 
+            box-sizing: border-box; 
+            pointer-events: auto; /* Dock 栏内部元素可点击 */
+        }
+        .home-indicator { width: 140px; height: 5px; background-color: rgba(255, 255, 255, 0.8); border-radius: 10px; margin-top: 15px; }
+        
+        /* 响应式设计 */
+        @media (max-width: 420px) {
+            body { padding: 0; align-items: flex-start; padding-top: 5vh; }
+            .iphone-x { width: 100vw; height: calc(100vw * (var(--iphone-height) / var(--iphone-width))); max-height: 90vh; border-radius: 0; border: none; padding: 0; box-shadow: none; }
+            .iphone-x .screen { border-radius: 0; }
+            .iphone-x .notch { width: 40%; }
+        }
+
+        /* New API Settings Modal Styles (for the main iPhone page) */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.6); z-index: 1000;
+            display: flex; justify-content: center; align-items: center;
+            opacity: 0; visibility: hidden; transition: opacity 0.3s ease;
+        }
+        .modal-overlay.active { opacity: 1; visibility: visible; }
+        .modal-content {
+            background: #fefefe; padding: 25px; border-radius: 12px;
+            width: 90%; max-width: 380px; max-height: 90vh; overflow-y: auto;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.3);
+            transform: translateY(20px); transition: transform 0.3s ease;
+            position: relative;
+        }
+        .modal-overlay.active .modal-content { transform: translateY(0); }
+        .modal-close-button {
+            position: absolute; top: 12px; right: 12px;
+            font-size: 24px; color: #aaa; cursor: pointer;
+            border: none; background: none; width: 30px; height: 30px; line-height: 30px; text-align: center;
+        }
+        .modal-content h2 { margin: 0 0 20px 0; font-size: 22px; text-align: center; color: #333; }
+        .forge-section { margin-top: 0px; padding-top: 0px; border-top: none; }
+        .forge-section h3 { font-size: 18px; margin-bottom: 15px; color: #555; }
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; font-size: 14px; font-weight: 500; margin-bottom: 6px; color: #444; }
+        .forge-input, .forge-select {
+            width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 6px;
+            font-size: 14px; box-sizing: border-box; background-color: #fff;
+            -webkit-appearance: none; -moz-appearance: none; appearance: none;
+        }
+        .forge-select {
+            background-image: url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%23000000%22%20d%3D%22M287%20197.3l-11.8-11.8a12.8%2012.8%200%200%01-9%20-3.8c-2.3-2.3-3.8-5.3-3.8-9s1.5-6.7%203.8-9l11.8-11.8c2.3-2.3%205.3-3.8%209-3.8s6.7%201.5%209%203.8L287%20197.3zm-146.4-146.4L105%20121.5c-2.3%202.3-3.8%205.3-3.8%209s1.5%206.7%203.8%209l11.8%2011.8c2.3%232.3%205.3%203.8%209%203.8s6.7-1.5%209-3.8l11.8-11.8c2.3-2.3%203.8-5.3%203.8-9s-1.5-6.7-3.8-9L140.6%2050.9z%22%2F%3E%3C%2Fsvg%3E');
+            background-repeat: no-repeat;
+            background-position: right 10px center;
+            background-size: 12px;
+            padding-right: 30px;
+        }
+        .modal-button {
+            width: 100%; padding: 12px; background: #007aff; color: #fff;
+            border: none; border-radius: 8px; font-size: 16px; font-weight: 500;
+            cursor: pointer; margin-top: 20px;
+            transition: background-color 0.2s ease;
+        }
+        .modal-button:hover { background-color: #005bb5; }
+    </style>
+</head>
+<body>
+
+    <div class="iphone-x">
+        <div class="screen">
+            <div class="notch"></div>
+
+            <div class="screen-swiper">
+                <!-- Page 1: Lock Screen -->
+                <div class="screen-page lock-screen">
+                    <div class="lock-screen-time">
+                        <div class="time" id="lock-time">10:09</div>
+                        <div class="date" id="lock-date">10月26日 星期四</div>
+                    </div>
+                    <div class="lock-screen-footer">
+                        <div class="shortcut-button" onclick="alert('手电筒已打开 (模拟)')"><svg viewBox="0 0 24 24"><path d="M9,2A1,1 0 0,0 8,3V4H16V3A1,1 0 0,0 15,2H9M6,5V8H18V5H16V6H8V5H6M9,9A1,1 0 0,0 8,10V20A1,1 0 0,0 9,21H15A1,1 0 0,0 16,20V10A1,1 0 0,0 15,9H9Z"></path></svg></div>
+                        <span class="unlock-text">向上轻扫以打开</span>
+                        <div class="shortcut-button" onclick="alert('正在打开相机 (模拟)')"><svg viewBox="0 0 24 24"><path d="M4,4H7L9,2H15L17,4H20A2,2 0 0,1 22,6V18A2,2 0 0,1 20,20H4A2,2 0 0,1 2,18V6A2,2 0 0,1 4,4M12,7A5,5 0 0,0 7,12A5,5 0 0,0 12,17A5,5 0 0,0 17,12A5,5 0 0,0 12,7M12,9A3,3 0 0,1 15,12A3,3 0 0,1 12,15A3,3 0 0,1 9,12A3,3 0 0,1 12,9Z"></path></svg></div>
+                    </div>
+                </div>
+
+                <!-- Page 2: The Only Home Screen -->
+                <div class="screen-page home-screen">
+                    <main class="main-screen">
+                        <a href="javascript:void(0);" class="app-icon" data-app-name="日历"><div class="icon-bg"><img src="https://img.icons8.com/fluent/96/000000/calendar.png" alt="日历"></div><span class="app-name">日历</span></a>
+                        <a href="javascript:void(0);" class="app-icon" data-app-name="照片"><div class="icon-bg"><img src="https://img.icons8.com/fluent/96/000000/stack-of-photos.png" alt="照片"></div><span class="app-name">照片</span></a>
+                        <a href="javascript:void(0);" class="app-icon" data-app-name="相机"><div class="icon-bg"><img src="https://img.icons8.com/fluent/96/000000/camera.png" alt="相机"></div><span class="app-name">相机</span></a>
+                        <a href="javascript:void(0);" class="app-icon" data-app-name="天气"><div class="icon-bg"><img src="https://img.icons8.com/fluent/96/000000/partly-cloudy-day.png" alt="天气"></div><span class="app-name">天气</span></a>
+                        <a href="javascript:void(0);" class="app-icon" data-app-name="时钟"><div class="icon-bg"><img src="https://img.icons8.com/fluent/96/000000/alarm-clock.png" alt="时钟"></div><span class="app-name">时钟</span></a>
+                        <a href="javascript:void(0);" class="app-icon" data-app-name="地图"><div class="icon-bg"><img src="https://img.icons8.com/fluent/96/000000/map-marker.png" alt="地图"></div><span class="app-name">地图</span></a>
+                        <a href="javascript:void(0);" class="app-icon" data-app-name="提醒事项"><div class="icon-bg"><img src="https://img.icons8.com/fluent/96/000000/task.png" alt="提醒事项"></div><span class="app-name">提醒事项</span></a>
+                        <a href="javascript:void(0);" class="app-icon" data-app-name="备忘录"><div class="icon-bg"><img src="https://img.icons8.com/fluent/96/000000/note.png" alt="备忘录"></div><span class="app-name">备忘录</span></a>
+                        <a href="javascript:void(0);" class="app-icon" data-app-name="设置" onclick="openApiSettingsModal()"><div class="icon-bg"><img src="https://img.icons8.com/fluent/96/000000/settings.png" alt="设置"></div><span class="app-name">设置</span></a>
+                        <a href="javascript:void(0);" class="app-icon" data-app-name="App Store"><div class="icon-bg" style="background-color: #007aff;"><svg viewBox="0 0 100 100" style="width: 55%; height: 55%;"><path d="M50 0L67.6777 17.6777L85.3553 35.3553L100 50L85.3553 64.6447L67.6777 82.3223L50 100L32.3223 82.3223L14.6447 64.6447L0 50L14.6447 35.3553L32.3223 17.6777L50 0Z" fill="white"/><path d="M50 20L28 35V65L50 80L72 65V35L50 20Z" stroke="#007aff" stroke-width="8" stroke-linejoin="round"/><line x1="50" y1="20" x2="50" y2="80" stroke="#007aff" stroke-width="8"/></svg></div><span class="app-name">App Store</span></a>
+                        <a href="javascript:void(0);" class="app-icon" data-app-name="健康"><div class="icon-bg"><img src="https://img.icons8.com/fluent/96/000000/like.png" alt="健康"></div><span class="app-name">健康</span></a>
+                        <a href="wechat_chat.html" class="app-icon" data-app-name="微信"><div class="icon-bg" style="background-color: #07C160;"><svg viewBox="0 0 1024 1024" style="width:80%; height:80%;"><path d="M822.4 268.8c0-112-140.8-204.8-313.6-204.8-172.8 0-313.6 92.8-313.6 204.8 0 89.6 83.2 166.4 204.8 192l-44.8 70.4s-108.8-32-166.4 38.4c0 0-38.4 44.8 25.6 102.4 0 0 121.6 83.2 281.6-12.8 0 0 25.6-25.6 25.6-64 0 0 70.4 12.8 179.2-32 115.2-44.8 121.6-134.4 121.6-134.4s0-19.2-12.8-32c-12.8-12.8-32-19.2-32-19.2s115.2-64 115.2-140.8zM320 409.6c-25.6 0-44.8-19.2-44.8-44.8s19.2-44.8 44.8-44.8 44.8 19.2 44.8 44.8-19.2 44.8-44.8 44.8z m275.2 0c-25.6 0-44.8-19.2-44.8-44.8s19.2-44.8 44.8-44.8 44.8 19.2 44.8 44.8-19.2 44.8-44.8 44.8z" fill="#FFFFFF"></path></svg></div><span class="app-name">微信</span></a>
+                        <a href="x_app.html" class="app-icon" data-app-name="X"><div class="icon-bg" style="background-color: #000000;"><svg viewBox="0 0 24 24" style="width:65%; height:65%;"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" fill="#FFFFFF"></path></svg></div><span class="app-name">X</span></a>
+                        <a href="javascript:void(0);" class="app-icon" data-app-name="知乎"><div class="icon-bg" style="background-color: #0077FF;"><svg viewBox="0 0 1024 1024" style="width:70%; height:70%;"><path d="M725.333333 853.333333H341.333333l-85.333333-128h554.666667zM810.666667 298.666667v341.333333h-170.666667V298.666667h-128v341.333333h-170.666667V298.666667H213.333333v426.666666h597.333334V298.666667z" fill="#FFFFFF"></path></svg></div><span class="app-name">知乎</span></a>
+                        <a href="javascript:void(0);" class="app-icon" data-app-name="小红书"><div class="icon-bg" style="background-color: #FF2442;"><svg viewBox="0 0 1024 1024" style="width:70%; height:70%;"><path d="M512 64C264.576 64 64 264.576 64 512s200.576 448 448 448 448-200.576 448-448S759.424 64 512 64z m204.8 499.2c0 28.16-22.784 51.2-51.2 51.2H358.4c-28.16 0-51.2-22.784-51.2-51.2V460.8c0-28.16 22.784-51.2 51.2-51.2h44.8v-70.4c0-60.16 48.896-108.8 108.8-108.8h0.256c60.16 0 108.8 48.896 108.8 108.8v70.4h44.8c28.16 0 51.2 22.784 51.2 51.2v98.432z" fill="#FFFFFF"></path><path d="M307.2 614.4h409.6v70.4H307.2z" fill="#FFFFFF"></path></svg></div><span class="app-name">小红书</span></a>
+                        <a href="javascript:void(0);" class="app-icon" data-app-name="豆瓣"><div class="icon-bg" style="background-color: #007742;"><svg viewBox="0 0 1024 1024" style="width:75%; height:75%;"><path d="M895.932813 128H128v767.932813h767.932813V128z m-59.53125 59.53125v458.28125H595.3125V187.53125h241.089063zM474.84375 187.53125v458.28125h-241.09375V187.53125h241.09375z m-21.1875 517.8125H187.53125v83.15625h266.125v-83.15625z m429.3125 83.15625h-266.125v-83.15625h266.125v83.15625z" fill="#FFFFFF"></path></svg></div><span class="app-name">豆瓣</span></a>
+                    </main>
+                </div>
+            </div>
+
+            <!-- Common Footer for Home Screens -->
+            <div class="home-footer">
+                <div class="dock">
+                    <a href="javascript:void(0);" class="app-icon" data-app-name="电话"><div class="icon-bg" style="background-color: #57e462;"><img src="https://img.icons8.com/fluent/96/000000/phone.png" style="transform: scale(0.8);"></div></a>
+                    <a href="javascript:void(0);" class="app-icon" data-app-name="信息"><div class="icon-bg" style="background-color: #4cd964;"><img src="https://img.icons8.com/fluent/96/000000/chat.png" style="transform: scale(0.8);"></div></a>
+                    <a href="javascript:void(0);" class="app-icon" data-app-name="Safari"><div class="icon-bg" style="background-color: #fff;"><svg viewBox="0 0 100 100" style="width: 80%; height: 80%;"><circle cx="50" cy="50" r="45" fill="none" stroke="#3498db" stroke-width="6"/><line x1="50" y1="5" x2="50" y2="95" stroke="#ecf0f1" stroke-width="2"/><line x1="5" y1="50" x2="95" y2="50" stroke="#ecf0f1" stroke-width="2"/><path d="M 50 5 L 85 25 L 75 85 L 25 75 L 15 25 Z" fill="none" stroke="#ecf0f1" stroke-width="1.5" stroke-dasharray="5,5" /><polygon points="50,15 55,50 45,50" fill="#e74c3c" /></svg></div></a>
+                    <a href="javascript:void(0);" class="app-icon" data-app-name="音乐"><div class="icon-bg" style="background: linear-gradient(160deg, #ff2d55, #ff9500);"><svg viewBox="0 0 24 24" style="width: 60%; height: 60%; fill: white;"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4V7h4V3h-6z"/></svg></div></a>
+                </div>
+                <div class="home-indicator"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- API Settings Modal for iPhone Home Screen -->
+    <div class="modal-overlay" id="iphone-api-settings-modal">
+        <div class="modal-content">
+            <button class="modal-close-button" onclick="closeApiSettingsModal()">&times;</button>
+            <h2>设置 API</h2>
+            <div class="forge-section">
+                <h3><span style="font-size:24px; vertical-align: -4px;">🔑</span> 网络凭证 (API)</h3>
+                <div class="form-group">
+                    <label for="iphone-forge-api-protocol-select">网络协议类型</label>
+                    <select id="iphone-forge-api-protocol-select" class="forge-select">
+                        <option value="gemini">Google Gemini (原生/部分中转)</option>
+                        <option value="openai">OpenAI (兼容大多数中转)</option>
+                    </select>
+                </div>
+                <div class="form-group"><label for="iphone-forge-api-key-input">凭证密钥 (API Key)</label><input type="password" id="iphone-forge-api-key-input" class="forge-input"></div>
+                <div class="form-group"><label for="iphone-forge-api-url-input">节点地址 (Base URL)</label><input type="text" id="iphone-forge-api-url-input" class="forge-input" placeholder="例如: https://api.example.com"></div>
+                <div class="form-group"><label for="iphone-forge-api-model-input">协议模型 (Model)</label><input type="text" id="iphone-forge-api-model-input" class="forge-input" placeholder="例如: gemini-pro 或 gpt-3.5-turbo"></div>
+            </div>
+            <button class="modal-button" id="save-iphone-api-settings-button">保存</button>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/idb-keyval@6/dist/umd.js"></script>
+    <script>
+        // 定义全局API配置变量，初始为空对象
+        let globalApiConfig = {};
+
+        // DOM 元素引用，集中管理
+        const dom = {
+            api: {
+                modal: document.getElementById('iphone-api-settings-modal'),
+                protocol: document.getElementById('iphone-forge-api-protocol-select'),
+                key: document.getElementById('iphone-forge-api-key-input'),
+                url: document.getElementById('iphone-forge-api-url-input'),
+                model: document.getElementById('iphone-forge-api-model-input'),
+                saveBtn: document.getElementById('save-iphone-api-settings-button') // 确保这里引用了保存按钮
+            }
+        };
+
+        document.addEventListener('DOMContentLoaded', function() {
+            // --- Lock Screen Clock ---
+            const timeEl = document.getElementById('lock-time'), dateEl = document.getElementById('lock-date');
+            const days = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+            function updateTime() {
+                const now = new Date();
+                timeEl.textContent = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+                dateEl.textContent = `${now.getMonth() + 1}月${now.getDate()}日 ${days[now.getDay()]}`;
+            }
+            updateTime(); setInterval(updateTime, 1000);
+
+            // --- App Icon Click ---
+            document.querySelectorAll('.app-icon').forEach(icon => {
+                icon.addEventListener('click', e => {
+                    const appName = icon.dataset.appName;
+                    
+                    // 定义需要特殊处理的应用列表
+                    const specialApps = ["微信", "设置", "X"];
+
+                    // 如果当前App不在特殊处理列表里
+                    if (!specialApps.includes(appName)) {
+                        e.preventDefault(); // 阻止跳转
+                        if (appName) alert(`正在打开 "${appName}" ... (模拟操作)`);
+                        return;
+                    }
+                    
+                    // 如果是"设置"，阻止跳转并打开模态框
+                    if (appName === "设置") {
+                        e.preventDefault();
+                        openApiSettingsModal();
+                        return;
+                    }
+                    
+                    // 对于"微信"和"X"，我们不阻止默认的 `href` 跳转行为
+                    // 因此，这里不需要写任何代码。
+                });
+            });
+
+            // --- Simplified Unlock Swiper Logic ---
+            const swiper = document.querySelector('.screen-swiper');
+            const homeFooter = document.querySelector('.home-footer');
+            let currentPage = 0, startY = 0, isDragging = false;
+            
+            function setPage() {
+                swiper.style.transition = 'transform 0.4s cubic-bezier(0.4, 0, 0.2, 1)';
+                swiper.style.transform = `translateY(${-currentPage * 50}%)`; // 每个页面占 50%
+                homeFooter.style.display = currentPage === 1 ? 'flex' : 'none'; // 只有主页显示 Dock
+            }
+
+            function getPositionY(e) { return e.type.includes('mouse') ? e.pageY : e.touches[0].clientY; }
+
+            function touchStart(e) {
+                isDragging = true;
+                startY = getPositionY(e);
+                swiper.style.transition = 'none';
+            }
+            
+            function touchMove(e) {
+                if (!isDragging) return;
+                const currentY = getPositionY(e);
+                const diffY = currentY - startY;
+
+                if (currentPage === 0) {
+                    const newTranslateY = Math.max(-50, Math.min(0, (diffY / window.innerHeight) * 100)); // 限制在 -50% 到 0 之间
+                    swiper.style.transform = `translateY(${newTranslateY}%)`;
+                }
+            }
+
+            function touchEnd(e) {
+                if (!isDragging) return;
+                isDragging = false;
+
+                const endY = getPositionY(e);
+                const distY = endY - startY;
+
+                swiper.style.transition = 'transform 0.4s cubic-bezier(0.4, 0, 0.2, 1)';
+
+                if (currentPage === 0) {
+                    if (distY < -50) {
+                        currentPage = 1;
+                        setPage();
+                    } else {
+                        setPage();
+                    }
+                }
+            }
+            
+            swiper.addEventListener('touchstart', touchStart, { passive: true });
+            swiper.addEventListener('touchmove', touchMove, { passive: false }); 
+            swiper.addEventListener('touchend', touchEnd, { passive: true });
+            
+            swiper.addEventListener('mousedown', touchStart);
+            swiper.addEventListener('mousemove', touchMove);
+            swiper.addEventListener('mouseup', touchEnd);
+            swiper.addEventListener('mouseleave', () => { if(isDragging) touchEnd(); });
+            
+            setPage();
+
+            // --- API Settings Modal Functions ---
+            window.openApiSettingsModal = async function() {
+                await loadGlobalApiConfig();
+                dom.api.protocol.value = globalApiConfig.protocol || 'gemini';
+                dom.api.key.value = globalApiConfig.key || '';
+                dom.api.url.value = globalApiConfig.url || '';
+                dom.api.model.value = globalApiConfig.model || '';
+                dom.api.modal.classList.add('active');
+
+            }
+
+            window.closeApiSettingsModal = function() {
+                dom.api.modal.classList.remove('active');
+            }
+
+            dom.api.saveBtn.addEventListener('click', async function(e) {
+                e.preventDefault();
+
+                const protocol = dom.api.protocol.value;
+                const key = dom.api.key.value.trim();
+                const url = dom.api.url.value.trim();
+                const model = dom.api.model.value.trim();
+
+                if (!['gemini', 'openai'].includes(protocol)) {
+                    alert("无效的网络协议类型，请选择 'Google Gemini' 或 'OpenAI'。");
+                    return;
+                }
+
+                if (!key || !url) {
+                    alert("凭证密钥和节点地址不能为空！");
+                    return;
+                }
+
+                let actualModel = model;
+                if (!actualModel) {
+                    actualModel = protocol === 'gemini' ? 'gemini-pro' : 'gpt-4o';
+                }
+
+                globalApiConfig = {
+                    protocol: protocol,
+                    key: key,
+                    url: url,
+                    model: actualModel
+                };
+
+                await idbKeyval.set('globalApiConfig', globalApiConfig);
+                closeApiSettingsModal();
+                alert('API 设置已成功保存！');
+            });
+            
+            async function loadGlobalApiConfig() {
+                const savedConfig = await idbKeyval.get('globalApiConfig');
+                if (savedConfig) {
+                    globalApiConfig = savedConfig;
+                } else {
+                    globalApiConfig = { protocol: 'gemini', key: '', url: '', model: '' };
+                }
+            }
+            loadGlobalApiConfig();
+
+            console.log("建议：如果遇到数据问题，请打开浏览器开发者工具 -> Application -> IndexedDB，删除 'keyval-store'。");
+        });
+    </script>
+</body>
+</html>

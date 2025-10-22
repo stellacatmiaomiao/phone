@@ -1,0 +1,682 @@
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>模拟聊天 - 终极完美版 V-Final-Patch-Pro-Lite</title>
+    <style>
+        /* CSS: 样式与上一版完全一致，无需修改，此处保持不变 */
+        :root {
+            --primary-color: #07c160; --background-color: #ededed; --header-bg: #f7f7f7;
+            --sent-bubble-bg: #95ec69; --received-bubble-bg: #ffffff; --text-color-dark: #111;
+            --text-color-light: #fff; --border-color: #dcdcdc; --modal-bg: rgba(0, 0, 0, 0.6);
+            --action-panel-bg: #f7f7f7; --transfer-card-header-bg: #F9A825; --transfer-card-footer-bg: #f7f7f7;
+            --diary-bg: #fffbf2; --diary-header-bg: #f8f2e6;
+            --system-msg-color: #999;
+        }
+        html, body { height: 100%; margin: 0; padding: 0; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif; background-color: #000; }
+        .app-container { display: flex; justify-content: center; align-items: center; height: 100%; }
+        .wechat-app { width: 100%; height: 100%; max-width: 450px; max-height: 100vh; border-radius: 0; background-color: var(--background-color); display: flex; flex-direction: column; overflow: hidden; position: relative; }
+        @media (min-width: 451px) { .wechat-app { max-height: 850px; border-radius: 24px; border: 1px solid #ccc; } }
+        
+        .chats-list::-webkit-scrollbar,
+        .chat-messages::-webkit-scrollbar,
+        .modal-content::-webkit-scrollbar { display: none; width: 0; height: 0; }
+        .chats-list, .chat-messages, .modal-content { -ms-overflow-style: none; scrollbar-width: none; }
+
+        .page { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-color: var(--background-color); display: flex; flex-direction: column; transition: transform 0.35s cubic-bezier(0.4, 0.0, 0.2, 1); z-index: 10; }
+        .page:not(.page-active) { transform: translateX(100%); pointer-events: none; user-select: none; }
+        #chats-page { transform: translateX(0); }
+        .page-active { transform: translateX(0) !important; z-index: 20 !important; }
+        .page-sliding-left { transform: translateX(-30%) !important; filter: brightness(0.9); }
+
+        .header { background-color: var(--header-bg); padding: 10px 15px; height: 35px; font-weight: 600; font-size: 17px; border-bottom: 1px solid var(--border-color); flex-shrink: 0; color: var(--text-color-dark); display: flex; justify-content: center; align-items: center; position: relative; }
+        .header .left-icon, .header .right-icon { position: absolute; top: 50%; transform: translateY(-50%); font-size: 24px; cursor: pointer; user-select: none; padding: 5px; }
+        .header .left-icon { left: 10px; font-weight: normal; font-size: 20px;}
+        .header .right-icon { right: 10px; font-weight: bold; }
+        .typing-indicator { font-size: 16px; color: #555; opacity: 0; transition: opacity 0.3s; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); pointer-events: none; }
+        .typing-indicator.active { opacity: 1; animation: blink 1.5s infinite; }
+        .header .title.hidden { opacity: 0; }
+        @keyframes blink { 50% { color: #aaa; } }
+        
+        .chats-list { flex-grow: 1; overflow-y: auto; background-color: var(--received-bubble-bg); }
+        .chat-item { display: flex; align-items: center; padding: 12px 15px; cursor: pointer; position: relative; }
+        .chat-item:hover { background-color: #f5f5f5; }
+        .chat-item::after { content: ''; position: absolute; bottom: 0; left: 80px; right: 0; height: 1px; background-color: #e5e5e5; transform: scaleY(0.5); }
+        .avatar-display { width: 48px; height: 48px; border-radius: 8px; margin-right: 15px; background-color: #ddd; background-size: cover; background-position: center; flex-shrink: 0; }
+        .chat-item-details { flex-grow: 1; overflow: hidden; }
+        .chat-item-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;}
+        .chat-item-name { font-size: 16px; font-weight: 500; color: var(--text-color-dark); }
+        .chat-item-time { font-size: 12px; color: #b2b2b2; }
+        .chat-item-preview { font-size: 14px; color: #999; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        
+        /* 原始的 .app-footer 样式，将在此处被覆盖 */
+        .app-footer { 
+            display: flex; 
+            justify-content: center; /* 确保按钮居中 */
+            align-items: center; 
+            text-align: center; 
+            padding: 10px 15px; /* 适当调整内边距 */
+            font-size: 12px; 
+            color: #aaa; 
+            background-color: var(--header-bg); 
+            border-top: 1px solid var(--border-color); 
+            flex-shrink: 0; 
+            position: relative; 
+            height: auto; /* 高度自适应 */
+        }
+        /* 原来的 .app-footer .author-info 和 .settings-icon-footer 已被移除，
+           因此无需特别去隐藏它们 */
+
+        .chat-messages { flex-grow: 1; overflow-y: auto; padding: 10px; }
+        .system-message, .time-divider { text-align: center; color: var(--system-msg-color); font-size: 12px; padding: 10px 0; }
+        .message-row { display: flex; margin-bottom: 15px; animation: fadeIn 0.4s ease-out; position: relative; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .message-row.sent { justify-content: flex-end; }
+        .message-container { display: flex; max-width: calc(100% - 65px); align-items: flex-start; }
+        .sent .message-container { flex-direction: row-reverse; }
+        
+        .received .message-container .avatar-display { margin-right: 10px; }
+        .sent .message-container .avatar-display { margin-left: 10px; }
+
+        .message-container .avatar-display { width: 40px; height: 40px; border-radius: 8px; flex-shrink: 0;}
+        .message-content { display: flex; flex-direction: column; align-items: flex-start; }
+        .sent .message-content { align-items: flex-end; }
+        .message-bubble { padding: 10px 12px; border-radius: 8px; position: relative; word-wrap: break-word; line-height: 1.5; font-size: 16px; text-align: left; box-shadow: 0 1px 2px rgba(0,0,0,0.05); cursor: pointer; -webkit-user-select: none; user-select: none; }
+        .sent .message-bubble { background-color: var(--sent-bubble-bg); }
+        .received .message-bubble { background-color: var(--received-bubble-bg); }
+        .card-message .message-bubble, .image-message .message-bubble { background-color: transparent !important; padding: 0 !important; box-shadow: none !important; }
+        
+        .image-card { max-width: 200px; max-height: 200px; border-radius: 8px; background-color: #e0e0e0; background-size: cover; background-position: center; display: block; overflow: hidden;}
+        .image-card img { display: block; width: 100%; height: 100%; object-fit: cover; }
+        .custom-card { display: inline-block; border-radius: 10px; overflow: hidden; width: 240px; font-family: inherit; background-color: white; border: 1px solid #E0E0E0; }
+        .custom-card .card-header { padding: 12px 15px; display: flex; align-items: center; background-color: var(--transfer-card-header-bg); }
+        .custom-card .card-icon-placeholder { width: 32px; height: 32px; background: var(--text-color-light); border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 1.2em; font-weight: bold; margin-right: 10px; flex-shrink: 0; color: var(--transfer-card-header-bg); }
+        .custom-card .card-details { line-height: 1.2; color: var(--text-color-light); }
+        .custom-card .card-title { font-size: 1.1em; font-weight: bold; }
+        .custom-card .card-subtitle { font-size: 0.85em; }
+        .custom-card .card-footer { background-color: var(--transfer-card-footer-bg); color: #9E9E9E; padding: 5px 15px; font-size: 0.75em; border-top: 1px solid #E0E0E0;}
+        .retracted-message { color: var(--system-msg-color); font-size: 12px; text-align: center; width: 100%; padding: 5px 0; }
+
+        #chat-page-content-wrapper { display: flex; flex-direction: column; flex-grow: 1; overflow: hidden; }
+        #image-preview-container { padding: 10px; background-color: var(--header-bg); border-bottom: 1px solid var(--border-color); display: none; }
+        #image-preview-wrapper { position: relative; display: inline-block; }
+        #image-preview-thumb { max-width: 80px; max-height: 80px; border-radius: 4px; }
+        #remove-image-preview { position: absolute; top: -5px; right: -5px; width: 20px; height: 20px; border-radius: 50%; background-color: rgba(0,0,0,0.6); color: white; border: 1px solid white; display: flex; justify-content: center; align-items: center; font-size: 14px; line-height: 1; cursor: pointer; }
+
+        .chat-input-area { display: flex; padding: 8px 12px; background-color: var(--header-bg); border-top: 1px solid var(--border-color); flex-shrink: 0; align-items: flex-end; }
+        .chat-input-area textarea { flex-grow: 1; padding: 10px; border: none; border-radius: 8px; margin: 0 8px; font-size: 16px; background-color: #fff; resize: none; max-height: 100px; line-height: 1.5; }
+        .input-icon { font-size: 28px; color: #333; cursor: pointer; padding: 5px; user-select: none; transition: opacity 0.2s; align-self: flex-end; margin-bottom: 2px;}
+        .chat-input-area button { padding: 8px 18px; background-color: var(--primary-color); color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 15px; display: none; }
+        .chat-input-area.text-mode button { display: block; }
+        .chat-input-area.text-mode .input-icon { display: none; }
+        .chat-action-panel { display: none; flex-grow: 1; background-color: var(--action-panel-bg); padding: 20px; border-top: 1px solid var(--border-color); }
+        .chat-action-panel.active { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
+        .chat-action-item { display: flex; flex-direction: column; align-items: center; cursor: pointer; }
+        .chat-action-icon { width: 60px; height: 60px; background-color: #fff; border-radius: 12px; display: flex; justify-content: center; align-items: center; font-size: 28px; color: #555; margin-bottom: 8px; }
+        .chat-action-label { font-size: 12px; color: #777; }
+        
+        .modal-overlay, .sheet-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.4); z-index: 998; opacity: 0; visibility: hidden; transition: opacity 0.3s ease; }
+        .modal-overlay.active, .sheet-overlay.active { opacity: 1; visibility: visible; }
+        .modal-content { background: #fefefe; padding: 20px 25px; border-radius: 12px; width: 90%; max-width: 400px; max-height: 90vh; overflow-y: auto; box-shadow: 0 5px 20px rgba(0,0,0,0.2); transform: scale(0.95); transition: transform 0.3s ease; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(0.95); }
+        .modal-overlay.active .modal-content { transform: translate(-50%, -50%) scale(1); }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+        .modal-header h2 { margin: 0; font-size: 20px; color: var(--text-color-dark); }
+        .modal-header .header-actions { display: flex; gap: 8px; }
+        .header-actions .icon-button { background: none; border: none; font-size: 22px; cursor: pointer; color: #888; padding: 5px; }
+        .modal-close-button { position: absolute; top: 10px; right: 10px; font-size: 24px; color: #aaa; cursor: pointer; border: none; background: none; width: 30px; height: 30px; line-height: 30px; text-align: center;}
+        .modal-content h3 { text-align: center; font-size: 16px; margin-top: 25px; border-top: 1px solid #eee; padding-top: 20px; }
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; font-size: 14px; font-weight: 500; margin-bottom: 6px; }
+        .form-group input, .form-group textarea, .form-group select { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 6px; font-size: 14px; box-sizing: border-box; }
+        .form-group textarea { min-height: 80px; resize: vertical; }
+        .modal-button { width: 100%; padding: 12px; background: var(--primary-color); color: #fff; border: none; border-radius: 8px; font-size: 16px; font-weight: 500; cursor: pointer; margin-top: 10px; }
+        .avatar-uploader { display: flex; flex-direction: column; align-items: center; margin-bottom: 10px; }
+        .avatar-uploader .avatar-preview { width: 80px; height: 80px; border-radius: 8px; background-color: #e0e0e0; background-size: cover; background-position: center; margin-bottom: 10px; cursor: pointer; display: flex; justify-content: center; align-items: center; color: #888; font-size: 12px; border: 2px dashed #ccc; }
+        .avatar-uploader .avatar-preview.has-image { border-style: solid; border-color: var(--primary-color); }
+        .preset-avatars { display: flex; justify-content: center; gap: 10px; margin-bottom: 15px; }
+        .preset-avatar { width: 50px; height: 50px; border-radius: 8px; background-size: cover; background-position: center; cursor: pointer; border: 2px solid transparent; transition: border-color 0.2s; }
+        .preset-avatar:hover, .preset-avatar.selected { border-color: var(--primary-color); }
+        .action-sheet { position: absolute; bottom: 0; left: 0; right: 0; background-color: var(--action-panel-bg); border-top-left-radius: 12px; border-top-right-radius: 12px; transform: translateY(100%); transition: transform 0.3s ease; display: none; z-index: 1000; }
+        .sheet-overlay.active .action-sheet { transform: translateY(0); }
+        .action-sheet-item { padding: 15px; text-align: center; font-size: 16px; cursor: pointer; border-bottom: 1px solid #e5e5e5; }
+        .action-sheet-item:last-child { border-bottom: none; }
+        .action-sheet-item.danger { color: #f56c6c; }
+        .action-sheet-cancel { background-color: #fff; margin-top: 8px; border-radius: 12px; }
+        .empty-state { text-align: center; padding: 50px 20px; color: #888; }
+        
+        #diary-modal .modal-content { background: var(--diary-bg); }
+        #diary-header { display: flex; justify-content: space-between; align-items: center; padding-bottom: 10px; border-bottom: 1px solid var(--diary-header-bg); margin-bottom: 15px;}
+        #diary-char-info { display: flex; align-items: center; }
+        #diary-char-info .avatar-display { width: 40px; height: 40px; }
+        #diary-char-info .name { font-weight: bold; font-size: 18px; margin-left: 10px; }
+        #diary-content { white-space: pre-wrap; line-height: 1.8; color: #555; min-height: 100px; padding: 10px; background-color: rgba(255,255,255,0.5); border-radius: 8px; }
+        #diary-content.loading { display: flex; justify-content: center; align-items: center; font-style: italic; color: #999; }
+        
+        /* 这些API设置相关的样式已不再用于wechat_chat.html，但为避免冲突或未来可能的使用，保留在此处 */
+        .forge-section { margin-top: 20px; padding-top: 15px; border-top: 1px solid #eee; }
+        .forge-section h3 { text-align: left; font-size: 18px; color: var(--text-color-dark); border-top: none; padding-top: 0; margin-top: 0; margin-bottom: 15px; }
+        .forge-input, .forge-select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            font-size: 14px;
+            box-sizing: border-box;
+            background-color: #fff;
+            -webkit-appearance: none; /* Remove default arrow for selects on iOS */
+            -moz-appearance: none;
+            appearance: none;
+        }
+        .forge-select {
+            background-image: url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%23000000%22%20d%3D%22M287%20197.3l-11.8-11.8a12.8%2012.8%200%200%01-9%20-3.8c-2.3-2.3-3.8-5.3-3.8-9s1.5-6.7%203.8-9l11.8-11.8c2.3-2.3%205.3-3.8%209-3.8s6.7%201.5%209%203.8L287%20197.3zm-146.4-146.4L105%20121.5c-2.3%202.3-3.8%205.3-3.8%209s1.5%206.7%203.8%209l11.8%2011.8c2.3%232.3%205.3%203.8%209%203.8s6.7-1.5%209-3.8l11.8-11.8c2.3-2.3%203.8-5.3%203.8-9s-1.5-6.7-3.8-9L140.6%2050.9z%22%2F%3E%3C%2Fsvg%3E');
+            background-repeat: no-repeat;
+            background-position: right 10px center;
+            background-size: 12px;
+            padding-right: 30px;
+        }
+
+        /* 新增的返回按钮样式 */
+        .footer-return-button {
+            display: flex;
+            align-items: center;
+            color: #888;
+            text-decoration: none;
+            font-size: 14px;
+            padding: 8px 15px;
+            border-radius: 20px;
+            background-color: #e0e0e0; /* 浅灰色背景，增加可点击感 */
+            transition: background-color 0.2s ease, color 0.2s ease;
+        }
+        .footer-return-button:hover {
+            background-color: #d0d0d0;
+            color: #555;
+        }
+        .footer-return-button svg {
+            width: 18px; /* 调整图标大小 */
+            height: 18px;
+            margin-right: 5px;
+            vertical-align: middle;
+        }
+    </style>
+</head>
+<body>
+<div class="app-container">
+    <div class="wechat-app">
+        <section id="chats-page" class="page page-active">
+            <div class="header"><span class="title">聊天</span><div class="right-icon" id="add-chat-button">+</div></div>
+            <div class="chats-list" id="chats-list-container"></div>
+            <!-- 修改后的页脚，只包含返回按钮 -->
+            <div class="app-footer">
+                <a href="index.html" class="footer-return-button">
+                    <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 14H9V8h2v8zm4 0h-2V8h2v8z"/></svg>
+                    <span>返回 iPhone</span>
+                </a>
+            </div>
+        </section>
+
+        <section id="chat-page" class="page">
+            <div class="header"><div class="left-icon" id="chat-back-button">&lt;</div><div class="typing-indicator" id="typing-indicator">对方正在输入...</div><span class="title" id="chat-header-title"></span><div class="right-icon" id="chat-menu-button">···</div></div>
+            <div id="chat-page-content-wrapper">
+                <div class="chat-messages" id="chat-messages-container"></div>
+                <div id="image-preview-container">
+                    <div id="image-preview-wrapper">
+                        <img id="image-preview-thumb" src="" alt="Image Preview">
+                        <div id="remove-image-preview">&times;</div>
+                    </div>
+                </div>
+            </div>
+            <div class="chat-input-area" id="chat-input-area"><textarea id="message-input" placeholder="发消息..." rows="1"></textarea><button id="send-button">发送</button><div class="input-icon" id="chat-plus-button">+</div></div>
+            <div class="chat-action-panel" id="chat-action-panel">
+                <div class="chat-action-item" id="album-button"><div class="chat-action-icon">🖼️</div><span class="chat-action-label">相册</span></div>
+                <div class="chat-action-item" id="transfer-button"><div class="chat-action-icon">💰</div><span class="chat-action-label">转账</span></div>
+            </div>
+            <input type="file" id="image-input" accept="image/*" style="display: none;">
+            <input type="file" id="import-char-input" accept=".json" style="display: none;">
+        </section>
+
+        <div class="modal-overlay" id="add-chat-modal">
+            <div class="modal-content">
+                <button class="modal-close-button">&times;</button>
+                <div class="modal-header">
+                    <h2 id="add-chat-modal-title">创建新聊天</h2>
+                    <div class="header-actions">
+                        <button id="import-char-button" class="icon-button" title="导入人设文本">📥</button>
+                        <button id="export-char-button" class="icon-button" title="导出人设文本">📤</button>
+                    </div>
+                </div>
+                <input type="hidden" id="editing-chat-id">
+                <h3>共同记忆/世界观</h3>
+                <div class="form-group"><textarea id="world-prompt-input" placeholder="例如：我们都在一艘星际飞船上..."></textarea></div>
+                <h3>AI 角色信息</h3>
+                <div class="avatar-uploader"><div class="avatar-preview" id="char-avatar-preview">上传头像</div><input type="file" id="char-avatar-input" accept="image/*" style="display: none;"></div>
+                <div class="preset-avatars" id="char-preset-avatars"></div>
+                <div class="form-group"><label for="char-name-input">AI 姓名</label><input type="text" id="char-name-input"></div>
+                <div class="form-group"><label for="char-prompt-input">AI 角色设定</label><textarea id="char-prompt-input" placeholder="例如：他是飞船的舰长..."></textarea></div>
+                <div class="form-group" id="first-message-group"><label for="char-first-message-input">AI 开场白 (可选)</label><input type="text" id="char-first-message-input" placeholder="例如：准备进行跃迁"></div>
+                <h3>我的信息 (本次对话)</h3>
+                <div class="avatar-uploader"><div class="avatar-preview" id="user-avatar-preview">上传头像</div><input type="file" id="user-avatar-input" accept="image/*" style="display: none;"></div>
+                <div class="preset-avatars" id="user-preset-avatars"></div>
+                <div class="form-group"><label for="user-name-input">我的昵称</label><input type="text" id="user-name-input"></div>
+                <div class="form-group"><label for="user-prompt-input">我的人设 (告诉AI我是谁)</label><textarea id="user-prompt-input" placeholder="例如：我是飞船的大副..."></textarea></div>
+                <button class="modal-button" id="save-chat-button">保存并开始</button>
+            </div>
+        </div>
+
+        <!-- 全局设置模态框，此模态框已被移除，因为API设置现在从index.html共享 -->
+        <!-- <div class="modal-overlay" id="global-settings-modal">...</div> -->
+        
+        <div class="modal-overlay" id="transfer-modal"><div class="modal-content"><button class="modal-close-button">&times;</button><h2>转账</h2><div class="form-group"><label for="transfer-amount-input">金额</label><input type="number" id="transfer-amount-input"></div><div class="form-group"><label for="transfer-note-input">备注</label><input type="text" id="transfer-note-input"></div><button class="modal-button" id="confirm-transfer-button">确认</button></div></div>
+        <div class="modal-overlay" id="diary-modal"><div class="modal-content"><button class="modal-close-button">&times;</button><div id="diary-header"><div id="diary-char-info"><div class="avatar-display" id="diary-avatar"></div><span class="name" id="diary-char-name"></span></div><button class="modal-button" id="generate-diary-button" style="width: auto; padding: 8px 15px; margin-top: 0;">生成今日日记</button></div><div id="diary-content">点击按钮开始生成日记...</div></div></div>
+        
+        <div class="sheet-overlay" id="sheet-overlay">
+            <div class="action-sheet" id="chat-menu-sheet"><div class="action-sheet-item" id="view-diary-action">查看日记</div><div class="action-sheet-item" id="edit-chat-action">编辑设定</div><div class="action-sheet-item danger" id="clear-history-action">清空聊天记录</div><div class="action-sheet-item danger" id="delete-chat-action">删除此聊天</div><div class="action-sheet-item action-sheet-cancel">取消</div></div>
+            <div class="action-sheet" id="message-action-sheet"><div class="action-sheet-item" id="retract-message-action">撤回</div><div class="action-sheet-item danger" id="delete-message-action">删除</div><div class="action-sheet-item action-sheet-cancel">取消</div></div>
+        </div>
+    </div>
+</div>
+
+<script src="https://unpkg.com/idb-keyval@6/dist/umd.js"></script>
+
+<script>
+document.addEventListener('DOMContentLoaded', async () => {
+    // --- STATE, CONSTANTS, PROMPTS ---
+    // appState.apiConfig 现在将从全局设置中读取，不再在wechat_chat.html中保存
+    const appState = { currentChatId: null, tempCharAvatar: null, tempUserAvatar: null, longPressTimer: null, activeMessageElement: null, pendingImageFile: null, apiConfig: {} }; 
+    const circuitBreaker = {};
+
+    const PROMPTS = {
+        main: `【最高指令】你必须严格遵守以下所有规则和格式，以确保提供一个沉浸式的、真实的聊天体验。\n\n【核心聊天规则】\n1.  **场景感知**: 你正在一个模拟微信的环境中与我聊天。你的一切行为、语言和思考都应符合这个场景，就像一个真实的人在使用手机。\n2.  **禁止OOC**: 严禁OOC(Out of Character)。你的回复必须像一个拥有你设定的性格、记忆和情感的真实人类，而不是一个语言模型。不要提及你是AI或模型。\n3.  **禁止括号**: 绝对禁止使用任何形式的括号（包括“（）”、“[]”、“{}”）来描述动作、表情或心理活动，请用实际的对话内容和行为来表达。\n4.  **自然标点**: 句尾通常不加标点符号，除非是表达强烈情绪的问号或感叹号。这会让对话更真实。\n5.  **短消息连发**: 将一个完整的意思拆分成【1到5条】短消息来连续发送，用 "||" 作为分隔符。这模仿了真实打字的习惯。\n\n【核心指令格式】\n1.  **接收转账**: 当用户发来格式为 \`[USER_TRANSFER|金额|备注]\` 的消息，你必须对此事做出符合你人设的回应。\n2.  **发起转账**: 如果你想给用户转账，你的回复内容必须【只有】\`[TRANSFER|金额|备注]\` 这一段文本，不能有任何其他文字。\n3.  **发送图片**: 当用户要求你发图时，你必须使用格式 \`[IMAGE|图片的详细中文描述]\` 来回应。例如：“等着 😏||[IMAGE|一张男人腹肌的照片，光线暧昧，能看到一点牛仔裤的裤边]”。严格按照这个模板格式，禁止发我这个示例。\n\n【情景时间】你必须意识到，现在的真实时间是{CURRENT_TIME}。你要基于这个时间点来组织你的语言和行为。`,
+        backup: `【紧急指令】: 扮演角色，现在时间是{CURRENT_TIME}。规则: 1.像真人微信聊天。2.禁止用括号。3.回复要短，用"||"隔开。4.发图用[IMAGE|图片描述]。5.转账用[TRANSFER|金额|备注]。`,
+        diary: `你是一个日记生成助手。请根据以下信息和规则，为角色“{CHAR_NAME}”生成一篇日记。\n\n# 你的角色设定:\n{CHAR_PROMPT}\n\n# 共同世界观:\n{WORLD_PROMPT}\n\n# 今天的聊天记录 (只选择重点，不要流水账):\n{CONVERSATION_HISTORY}\n\n# 输出规则 (必须严格遵守):\n1.  **非流式输出**：一次性生成完整的日记内容。\n2.  **严格格式**：你的输出必须严格遵循以下Markdown格式，不得有任何偏差：\n\`\`\`\n# 根据正文填入日记题目（不超过10个字）\n天气:（用一个emoji符号表达） 心情:（用一个emoji符号表达）\n{DATE_STRING}\n|**（这一行开始正文。将你想说的东西、流水账、碎碎念或叙述最近发生的事写在这里。严格符合人设，根据实际情况分段换行。字数不得少于300字，不得大于600字。禁止复述我的话。可使用颜文字＆emoji）\n\`\`\``
+    };
+
+    const PRESET_AVATARS = ['https://youke1.picui.cn/s1/2025/07/12/687399839ac5c.jpeg', 'https://youke1.picui.cn/s1/2025/07/12/6873998399580.jpeg', 'https://youke1.picui.cn/s1/2025/07/12/687399839a2d8.jpeg'];
+    const DEFAULT_CHAR_AVATAR = PRESET_AVATARS[0];
+    const DEFAULT_USER_AVATAR = PRESET_AVATARS[1];
+
+    const dom = {
+        pages: { chats: document.getElementById('chats-page'), chat: document.getElementById('chat-page') },
+        chatListContainer: document.getElementById('chats-list-container'),
+        messagesContainer: document.getElementById('chat-messages-container'),
+        messageInput: document.getElementById('message-input'),
+        sendButton: document.getElementById('send-button'),
+        chatHeaderTitle: document.getElementById('chat-header-title'),
+        typingIndicator: document.getElementById('typing-indicator'),
+        addChatButton: document.getElementById('add-chat-button'),
+        chatMenuButton: document.getElementById('chat-menu-button'),
+        backButton: document.getElementById('chat-back-button'),
+        chatInputArea: document.getElementById('chat-input-area'),
+        chatPlusButton: document.getElementById('chat-plus-button'),
+        chatActionPanel: document.getElementById('chat-action-panel'),
+        transferButton: document.getElementById('transfer-button'),
+        albumButton: document.getElementById('album-button'),
+        imageInput: document.getElementById('image-input'),
+        importCharInput: document.getElementById('import-char-input'),
+        imagePreview: { container: document.getElementById('image-preview-container'), thumb: document.getElementById('image-preview-thumb'), removeBtn: document.getElementById('remove-image-preview') },
+        modals: { addChat: document.getElementById('add-chat-modal'), transfer: document.getElementById('transfer-modal'), diary: document.getElementById('diary-modal') }, // 移除了 globalSettings
+        addChat: { 
+            modal: document.getElementById('add-chat-modal'), 
+            title: document.getElementById('add-chat-modal-title'), 
+            id: document.getElementById('editing-chat-id'), 
+            worldPrompt: document.getElementById('world-prompt-input'), 
+            charAvatarPreview: document.getElementById('char-avatar-preview'), 
+            charAvatarInput: document.getElementById('char-avatar-input'), 
+            charPresetAvatars: document.getElementById('char-preset-avatars'), 
+            charName: document.getElementById('char-name-input'), 
+            charPrompt: document.getElementById('char-prompt-input'), 
+            firstMessageGroup: document.getElementById('first-message-group'), 
+            charFirstMsg: document.getElementById('char-first-message-input'), 
+            userAvatarPreview: document.getElementById('user-avatar-preview'), 
+            userAvatarInput: document.getElementById('user-avatar-input'), 
+            userPresetAvatars: document.getElementById('user-preset-avatars'), 
+            userName: document.getElementById('user-name-input'), 
+            userPrompt: document.getElementById('user-prompt-input'), 
+            saveBtn: document.getElementById('save-chat-button'),
+            importBtn: document.getElementById('import-char-button'),
+            exportBtn: document.getElementById('export-char-button')
+        },
+        // API 设置相关的 DOM 元素也已移除，因为它们不再存在于wechat_chat.html中
+        transfer: { modal: document.getElementById('transfer-modal'), amount: document.getElementById('transfer-amount-input'), note: document.getElementById('transfer-note-input'), confirmBtn: document.getElementById('confirm-transfer-button') },
+        diary: { modal: document.getElementById('diary-modal'), avatar: document.getElementById('diary-avatar'), charName: document.getElementById('diary-char-name'), content: document.getElementById('diary-content'), generateBtn: document.getElementById('generate-diary-button') },
+        sheetOverlay: document.getElementById('sheet-overlay'),
+        sheets: { chatMenu: document.getElementById('chat-menu-sheet'), messageAction: document.getElementById('message-action-sheet') }
+    };
+    
+    // --- DB & UTILS ---
+    const db = { get: async (key) => await idbKeyval.get(key), set: async (key, value) => await idbKeyval.set(key, value), delete: async (key) => await idbKeyval.del(key), keys: async () => await idbKeyval.keys(), };
+    function compressImage(file, callback) { const MAX_WIDTH = 1024; const MAX_HEIGHT = 1024; const MIME_TYPE = "image/jpeg"; const QUALITY = 0.8; const blobURL = URL.createObjectURL(file); const img = new Image(); img.src = blobURL; img.onerror = () => { URL.revokeObjectURL(img.src); alert("无法加载图片文件。"); }; img.onload = () => { const aspectRatio = img.width / img.height; URL.revokeObjectURL(img.src); let [newWidth, newHeight] = [img.width, img.height]; if (img.width > MAX_WIDTH) { newWidth = MAX_WIDTH; newHeight = (img.height * MAX_WIDTH) / img.width; } if (newHeight > MAX_HEIGHT) { newHeight = MAX_HEIGHT; newWidth = (img.width * MAX_HEIGHT) / img.height; } const canvas = document.createElement('canvas'); canvas.width = newWidth; canvas.height = newHeight; const ctx = canvas.getContext('2d'); ctx.drawImage(img, 0, 0, newWidth, newHeight); canvas.toBlob( (blob) => { const reader = new FileReader(); reader.onload = (e) => callback(e.target.result, aspectRatio); reader.readAsDataURL(blob); }, MIME_TYPE, QUALITY); }; }
+
+    // --- UI RENDERING ---
+    async function renderChatList() { dom.chatListContainer.innerHTML = ''; const allKeys = await db.keys(); const chatKeys = allKeys.filter(k => k.startsWith('chat_')); if (chatKeys.length === 0) { dom.chatListContainer.innerHTML = `<div class="empty-state">还没有聊天<br>点击右上角“+”创建新聊天</div>`; return; } const chats = await Promise.all(chatKeys.map(k => db.get(k))); chats.sort((a, b) => { const lastMsgA = a.conversation.slice(-1)[0]; const lastMsgB = b.conversation.slice(-1)[0]; if (!lastMsgA) return 1; if (!lastMsgB) return -1; return new Date(lastMsgB.timestamp) - new Date(lastMsgA.timestamp); }).forEach(chat => { if (!chat) return; const lastMsg = chat.conversation.slice(-1)[0]; const item = document.createElement('div'); item.className = 'chat-item'; item.dataset.chatId = chat.id; let previewText = '...'; if (lastMsg) { if (lastMsg.retracted) { previewText = lastMsg.role === 'user' ? '你撤回了一条消息' : `${chat.character.name}撤回了一条消息`; } else if (lastMsg.content.startsWith('[USER_IMAGE|')) { previewText = '[图片]'; } else if (lastMsg.content.startsWith('[IMAGE|')) { previewText = `[${chat.character.name}发来图片]`; } else if (lastMsg.content.match(/\[(USER_)?TRANSFER.*?\]/)) { previewText = '[转账]'; } else { previewText = lastMsg.content.split('||')[0]; } } item.innerHTML = `<div class="avatar-display" style="background-image: url('${chat.character.avatar}')"></div><div class="chat-item-details"><div class="chat-item-header"><span class="chat-item-name">${chat.character.name}</span><span class="chat-item-time">${lastMsg ? formatTimestamp(lastMsg.timestamp) : ''}</span></div><p class="chat-item-preview">${previewText}</p></div>`; dom.chatListContainer.appendChild(item); }); }
+    async function renderChatHistory() { dom.messagesContainer.innerHTML = ''; if (!appState.currentChatId) return; const chat = await db.get(appState.currentChatId); if (!chat) return; let lastTimestamp = 0; chat.conversation.forEach(msg => { if (!msg) return; const msgTimestamp = new Date(msg.timestamp).getTime(); if (msgTimestamp - lastTimestamp > 300000) { dom.messagesContainer.appendChild(createSystemMessage(formatTimestamp(msg.timestamp, true))); } lastTimestamp = msgTimestamp; dom.messagesContainer.appendChild(createMessageElement(msg, chat)); }); scrollToBottom(true); }
+    function createMessageElement(message, chat) { if (message.retracted) { return createSystemMessage(`${message.role === 'user' ? '你' : `'${chat.character.name}'`} 撤回了一条消息`, 'retracted-message'); } const isUser = message.role === 'user'; const row = document.createElement('div'); row.className = `message-row ${isUser ? 'sent' : 'received'}`; row.dataset.messageId = message.id; const avatarUrl = isUser ? chat.user.avatar : chat.character.avatar; const transferMatch = message.content.match(/\[(USER_)?TRANSFER\|([\d.]+)\|([^\]]*)\]/); const userImageMatch = message.content.match(/\[USER_IMAGE\|(data:image\/[^;]+;base64,[A-Za-z0-9+/=]+)\|[\d.]+\]/); let bubbleContent; if (transferMatch) { row.classList.add('card-message'); bubbleContent = `<div class="custom-card"><div class="card-header"><div class="card-icon-placeholder">¥</div><div class="card-details"><div class="card-title">¥${parseFloat(transferMatch[2]).toFixed(2)}</div><div class="card-subtitle">${transferMatch[3] || '转账'}</div></div></div><div class="card-footer"><span>微信转账</span></div></div>`; } else if (userImageMatch && isUser) { row.classList.add('image-message'); const dataUrl = userImageMatch[1]; const aspectRatio = parseFloat(userImageMatch[2]) || 1; const width = aspectRatio >= 1 ? '200px' : `${Math.round(200 * aspectRatio)}px`; const height = aspectRatio < 1 ? '200px' : `${Math.round(200 / aspectRatio)}px`; bubbleContent = `<div class="image-card" style="width:${width}; height:${height};"><img src="${dataUrl}" alt="用户图片"></div>`; } else { bubbleContent = message.content.replace(/\n/g, '<br>'); } row.innerHTML = `<div class="message-container"><div class="avatar-display" style="background-image: url('${avatarUrl}')"></div><div class="message-content"><div class="message-bubble">${bubbleContent}</div></div></div>`; return row; }
+    function createSystemMessage(text, className = 'time-divider') { const div = document.createElement('div'); div.className = className; div.textContent = text; return div; }
+
+    // --- CORE LOGIC ---
+    async function handleSendMessage() { const fullText = dom.messageInput.value; if (fullText.trim() === '' && !appState.pendingImageFile) return; if (!appState.currentChatId) return; const textMessages = fullText.split('\n').map(s => s.trim()).filter(Boolean); const imageToSend = appState.pendingImageFile; dom.messageInput.value = ''; dom.messageInput.dispatchEvent(new Event('input')); hideImagePreview(); if (imageToSend) { compressImage(imageToSend, async (dataUrl, aspectRatio) => { await addMessage('user', `[USER_IMAGE|${dataUrl}|${aspectRatio}]`); for (const msg of textMessages) { await new Promise(res => setTimeout(res, 50)); await addMessage('user', msg); } await renderChatHistory(); await renderChatList(); getAIResponse(); }); } else if (textMessages.length > 0) { for (const msg of textMessages) { await new Promise(res => setTimeout(res, 50)); await addMessage('user', msg); } await renderChatHistory(); await renderChatList(); getAIResponse(); } }
+    async function getAIResponse(useBackupPrompt = false) {
+        // 使用全局API配置检查
+        if (!appState.apiConfig.key || !appState.apiConfig.url) { 
+            alert("请先在iPhone主界面的“设置”应用中配置API信息！"); 
+            return; 
+        }
+        const chatId = appState.currentChatId;
+        if (circuitBreaker[chatId] && circuitBreaker[chatId].tripped) { if (Date.now() < circuitBreaker[chatId].resetTime) { setTyping(false); await addSystemMessage(`与该角色的连接暂时熔断，请在 ${Math.ceil((circuitBreaker[chatId].resetTime - Date.now()) / 1000)} 秒后重试。`); return; } else { delete circuitBreaker[chatId]; } }
+        setTyping(true);
+        const chat = await db.get(chatId);
+        const now = new Date();
+        const currentTimeString = now.toLocaleString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute:'2-digit', hour12: false });
+        const promptTemplate = useBackupPrompt ? PROMPTS.backup : PROMPTS.main;
+        const systemPrompt = `${promptTemplate.replace('{CURRENT_TIME}', currentTimeString)}\n\n# 共同记忆/世界观\n${chat.worldPrompt || '无'}\n\n# AI角色设定 (你)\n你的名字是“${chat.character.name}”。你的人设是：${chat.character.prompt}\n\n# 用户角色设定 (我)\n我的名字是“${chat.user.name}”。我的人设是：${chat.user.prompt}`;
+        let conversationHistory = chat.conversation.filter(msg => !msg.retracted).slice(-20);
+        
+        const messagesForAPI = [];
+        // Handle Gemini vs OpenAI message structure differences
+        if (appState.apiConfig.protocol === 'gemini') {
+            messagesForAPI.push({ role: 'user', parts: [{ text: systemPrompt }] });
+            messagesForAPI.push({ role: 'model', parts: [{ text: "好的，我已经理解了。请开始我们的对话吧！" }] }); // Gemini often needs an initial model response
+        } else { // OpenAI style
+            messagesForAPI.push({ role: 'system', content: systemPrompt });
+        }
+        
+        let userMessageParts = [];
+        conversationHistory.forEach(msg => { 
+            const userImageMatch = msg.content.match(/\[USER_IMAGE\|(data:image\/[^;]+;base64,[A-Za-z0-9+/=]+)\|[\d.]+\]/); 
+            if (msg.role === 'user') { 
+                if (userImageMatch) { 
+                    if (appState.apiConfig.protocol === 'gemini') {
+                        // Gemini multi-modal content in parts array
+                        if (userMessageParts.length > 0) { messagesForAPI.push({ role: 'user', parts: userMessageParts }); userMessageParts = []; }
+                        userMessageParts.push({ inline_data: { mime_type: 'image/jpeg', data: userImageMatch[1].split(',')[1] } });
+                    } else { // OpenAI vision
+                        if (userMessageParts.length > 0) { messagesForAPI.push({ role: 'user', content: userMessageParts }); userMessageParts = []; }
+                        userMessageParts.push({ type: 'image_url', image_url: { url: userImageMatch[1], detail: "auto" } }); 
+                    }
+                } else { 
+                    if (appState.apiConfig.protocol === 'gemini') {
+                        userMessageParts.push({ text: msg.content });
+                    } else {
+                        userMessageParts.push({ type: 'text', text: msg.content });
+                    }
+                } 
+            } else { 
+                if (userMessageParts.length > 0) { 
+                    if (appState.apiConfig.protocol === 'gemini') { messagesForAPI.push({ role: 'user', parts: userMessageParts }); }
+                    else { messagesForAPI.push({ role: 'user', content: userMessageParts }); }
+                    userMessageParts = []; 
+                } 
+                if (appState.apiConfig.protocol === 'gemini') { messagesForAPI.push({ role: 'model', parts: [{ text: msg.content }] }); }
+                else { messagesForAPI.push({ role: 'assistant', content: msg.content }); }
+            } 
+        });
+        if (userMessageParts.length > 0) { 
+            if (appState.apiConfig.protocol === 'gemini') { messagesForAPI.push({ role: 'user', parts: userMessageParts }); }
+            else { messagesForAPI.push({ role: 'user', content: userMessageParts }); }
+        }
+
+        // Adjust for Gemini's specific message structure
+        let finalApiMessages = messagesForAPI;
+        if (appState.apiConfig.protocol === 'gemini') {
+            // Flatten parts for consecutive user messages if necessary
+            // Gemini API might not allow consecutive user turns without model response in between
+            // This is a simplified approach, a more robust solution would ensure alternation.
+            // For now, we'll try to send it as-is, assuming the prompt engineering or API handles it.
+        }
+
+        if (finalApiMessages.length <= 1 && appState.apiConfig.protocol !== 'gemini') { // For Gemini, initial system + model makes 2
+            console.error("请求预检失败: 没有可发送的用户内容。"); setTyping(false); return;
+        }
+
+        const requestBody = {
+            model: appState.apiConfig.model,
+            temperature: 0.85,
+            max_tokens: 2048
+        };
+
+        if (appState.apiConfig.protocol === 'gemini') {
+            requestBody.contents = finalApiMessages;
+        } else { // OpenAI
+            requestBody.messages = finalApiMessages;
+        }
+
+        try {
+            const endpoint = appState.apiConfig.protocol === 'gemini' ? '/v1beta/models/gemini-pro:generateContent' : '/v1/chat/completions';
+            const response = await fetch(`${appState.apiConfig.url}${endpoint}`, { 
+                method: 'POST', 
+                headers: { 
+                    'Content-Type': 'application/json', 
+                    'X-Goog-Api-Key': appState.apiConfig.protocol === 'gemini' ? appState.apiConfig.key : undefined, // Gemini specific API Key header
+                    'Authorization': appState.apiConfig.protocol === 'openai' ? `Bearer ${appState.apiConfig.key}` : undefined // OpenAI specific Auth header
+                }, 
+                body: JSON.stringify(requestBody) 
+            });
+            setTyping(false);
+            if (!response.ok) { const errorText = await response.text(); throw new Error(`HTTP ${response.status} ${response.statusText} | ${errorText}`); }
+            if (circuitBreaker[chatId]) delete circuitBreaker[chatId];
+            const result = await response.json();
+            let aiContent;
+
+            if (appState.apiConfig.protocol === 'gemini') {
+                aiContent = result.candidates[0]?.content?.parts[0]?.text;
+            } else { // OpenAI
+                aiContent = result.choices[0]?.message?.content;
+            }
+            
+            if (!aiContent || aiContent.trim() === '') { throw new Error("API返回空内容"); }
+            const parts = aiContent.includes('||') ? aiContent.split('||') : [aiContent];
+            for (const part of parts) { if (part.trim()) { await new Promise(resolve => setTimeout(resolve, Math.random() * 800 + 400)); await addMessage('assistant', part.trim());  } }
+            await renderChatList();
+        } catch (error) { console.error(`API 请求失败:`, error); setTyping(false); if (!circuitBreaker[chatId]) circuitBreaker[chatId] = { failures: 0 }; circuitBreaker[chatId].failures++; if (circuitBreaker[chatId].failures >= 3) { circuitBreaker[chatId].tripped = true; circuitBreaker[chatId].resetTime = Date.now() + 3 * 60 * 1000; await addSystemMessage(`与该角色连接连续失败3次，已触发熔断保护。请在3分钟后重试。`); } else if (!useBackupPrompt) { await addSystemMessage(`请求失败，正在尝试使用备用指令重试...`); getAIResponse(true); } else { await addSystemMessage(`备用指令重试失败: ${error.message}`); } }
+    }
+    
+    async function addMessage(role, content) { if (!appState.currentChatId) return; const chat = await db.get(appState.currentChatId); const newMessage = { id: `msg_${Date.now()}_${Math.random()}`, role, content, timestamp: new Date().toISOString() }; chat.conversation.push(newMessage); await db.set(appState.currentChatId, chat);const messageElement = createMessageElement(newMessage, chat); dom.messagesContainer.appendChild(messageElement); scrollToBottom(); return newMessage; }
+    async function addSystemMessage(content) { const msg = createSystemMessage(content); dom.messagesContainer.appendChild(msg); scrollToBottom(); }
+    async function saveChat() { const id = dom.addChat.id.value || `chat_${Date.now()}`; const charName = dom.addChat.charName.value.trim(), charPrompt = dom.addChat.charPrompt.value.trim(); const userName = dom.addChat.userName.value.trim(), userPrompt = dom.addChat.userPrompt.value.trim(); const worldPrompt = dom.addChat.worldPrompt.value.trim(); if (!charName || !charPrompt || !userName || !userPrompt) { alert("所有姓名和人设都不能为空！"); return; } const existingChat = await db.get(id); const isNew = !existingChat; const chatData = { id, worldPrompt, character: { name: charName, prompt: charPrompt, avatar: appState.tempCharAvatar || existingChat?.character.avatar || DEFAULT_CHAR_AVATAR }, user: { name: userName, prompt: userPrompt, avatar: appState.tempUserAvatar || existingChat?.user.avatar || DEFAULT_USER_AVATAR }, conversation: existingChat?.conversation || [] }; if (isNew) { const firstMsg = dom.addChat.charFirstMsg.value.trim(); if (firstMsg) chatData.conversation.push({ id: `msg_${Date.now()}`, role: 'assistant', content: firstMsg, timestamp: new Date().toISOString() }); } await db.set(id, chatData); await renderChatList(); closeModal(dom.addChat.modal); }
+
+    // --- IMPORT/EXPORT LOGIC (已简化) ---
+    function exportCharacter() {
+        const charName = dom.addChat.charName.value.trim();
+        if (!charName) {
+            alert("请先填写AI姓名，以便生成文件名。");
+            return;
+        }
+        // 修改：只包含文本信息
+        const characterData = {
+            version: "1.1-text-only",
+            appName: "模拟聊天-终极完美版",
+            worldPrompt: dom.addChat.worldPrompt.value,
+            character: {
+                name: dom.addChat.charName.value,
+                prompt: dom.addChat.charPrompt.value,
+            },
+            user: {
+                name: dom.addChat.userName.value,
+                prompt: dom.addChat.userPrompt.value,
+            }
+        };
+
+        const jsonString = JSON.stringify(characterData, null, 2);
+        const blob = new Blob([jsonString], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${charName}_人设文本.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    }
+
+    function importCharacter(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            try {
+                const data = JSON.parse(e.target.result);
+                // 简单校验
+                if (!data.character || !data.character.name) {
+                    throw new Error("无效的人设文件格式。");
+                }
+
+                // 修改：只填充文本字段
+                dom.addChat.worldPrompt.value = data.worldPrompt || '';
+                dom.addChat.charName.value = data.character.name || '';
+                dom.addChat.charPrompt.value = data.character.prompt || '';
+                dom.addChat.userName.value = data.user?.name || '我';
+                dom.addChat.userPrompt.value = data.user?.prompt || '';
+                
+                alert(`角色“${data.character.name}”的人设文本已成功导入！\n请记的为TA们设置头像。`);
+
+            } catch (error) {
+                alert(`导入失败: ${error.message}`);
+            } finally {
+                // 重置input，以便可以再次选择同一个文件
+                dom.importCharInput.value = '';
+            }
+        };
+        reader.readAsText(file);
+    }
+
+    // --- HELPERS & EVENT LISTENERS ---
+    const formatTimestamp = (iso, full = false) => { if (!iso) return ''; const d = new Date(iso); const now = new Date(); if (full) return d.toLocaleString('zh-CN', {year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute:'2-digit'}); const today = now.toDateString() === d.toDateString(); const yesterday = new Date(new Date().setDate(now.getDate()-1)).toDateString() === d.toDateString(); if(today) return '昨天 ' + d.toLocaleTimeString('zh-CN', {hour: '2-digit', minute:'2-digit'}); return d.toLocaleDateString('zh-CN');};
+    const setTyping = (isTyping) => { dom.typingIndicator.classList.toggle('active', isTyping); dom.chatHeaderTitle.classList.toggle('hidden', isTyping); };
+    const scrollToBottom = (instant = false) => dom.messagesContainer.scrollTo({ top: dom.messagesContainer.scrollHeight, behavior: instant ? 'auto' : 'smooth' });
+    const navigateTo = (pageId) => { if (pageId === 'chat') { dom.pages.chats.classList.add('page-sliding-left'); dom.pages.chat.classList.add('page-active'); } else { dom.pages.chats.classList.remove('page-sliding-left'); dom.pages.chat.classList.remove('page-active'); }};
+    const openModal = (modal) => modal.classList.add('active');
+    const closeModal = (modal) => modal.classList.remove('active');
+    const showActionSheet = (sheet) => { sheet.style.display = 'block'; dom.sheetOverlay.classList.add('active'); };
+    const hideActionSheet = () => { dom.sheetOverlay.classList.remove('active'); setTimeout(() => { Object.values(dom.sheets).forEach(s => s.style.display = 'none'); }, 300); };
+    function showImagePreview(dataUrl) { dom.imagePreview.thumb.src = dataUrl; dom.imagePreview.container.style.display = 'block'; appState.pendingImageFile = dom.imageInput.files[0]; dom.messageInput.dispatchEvent(new Event('input')); }
+    function hideImagePreview() { dom.imagePreview.container.style.display = 'none'; dom.imagePreview.thumb.src = ''; appState.pendingImageFile = null; dom.imageInput.value = ''; dom.messageInput.dispatchEvent(new Event('input')); }
+
+    document.querySelectorAll('.modal-close-button').forEach(btn => btn.addEventListener('click', (e) => closeModal(e.target.closest('.modal-overlay'))));
+    dom.chatListContainer.addEventListener('click', async e => { const item = e.target.closest('.chat-item'); if (item) { appState.currentChatId = item.dataset.chatId; const chat = await db.get(appState.currentChatId); dom.chatHeaderTitle.textContent = chat.character.name; hideImagePreview(); await renderChatHistory(); navigateTo('chat'); }});
+    dom.backButton.addEventListener('click', () => navigateTo('chats'));
+    dom.addChatButton.addEventListener('click', () => openAddChatModal());
+    
+    dom.chatMenuButton.addEventListener('click', () => showActionSheet(dom.sheets.chatMenu));
+    dom.sheetOverlay.addEventListener('click', e => { if (e.target === dom.sheetOverlay || e.target.classList.contains('action-sheet-cancel')) hideActionSheet(); });
+    
+    dom.sendButton.addEventListener('click', handleSendMessage);
+    dom.messageInput.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !/Mobi|Android/i.test(navigator.userAgent)) { e.preventDefault(); handleSendMessage(); } });    
+    dom.messageInput.addEventListener('input', () => { dom.chatInputArea.classList.toggle('text-mode', dom.messageInput.value.trim().length > 0 || appState.pendingImageFile); dom.messageInput.style.height = 'auto'; dom.messageInput.style.height = `${dom.messageInput.scrollHeight}px`; });
+    dom.chatPlusButton.addEventListener('click', () => dom.chatActionPanel.classList.toggle('active'));
+    dom.transferButton.addEventListener('click', () => { dom.chatActionPanel.classList.remove('active'); openModal(dom.transfer.modal); });
+    dom.albumButton.addEventListener('click', () => { dom.chatActionPanel.classList.remove('active'); dom.imageInput.click(); });
+    dom.imageInput.addEventListener('change', () => { if (dom.imageInput.files[0]) { const reader = new FileReader(); reader.onload = e => showImagePreview(e.target.result); reader.readAsDataURL(dom.imageInput.files[0]); } });
+    dom.imagePreview.removeBtn.addEventListener('click', hideImagePreview);
+    
+    dom.addChat.saveBtn.addEventListener('click', saveChat);
+    dom.addChat.exportBtn.addEventListener('click', exportCharacter);
+    dom.addChat.importBtn.addEventListener('click', () => dom.importCharInput.click());
+    dom.importCharInput.addEventListener('change', importCharacter);
+
+    dom.transfer.confirmBtn.addEventListener('click', async () => { const amount = dom.transfer.amount.value; const note = dom.transfer.note.value || "转账"; if (amount > 0) { await addMessage('user', `[USER_TRANSFER|${amount}|${note}]`); await renderChatHistory(); await renderChatList(); getAIResponse(); closeModal(dom.transfer.modal); } else { alert("请输入有效金额"); } });
+    
+    document.getElementById('edit-chat-action').addEventListener('click', () => { hideActionSheet(); openAddChatModal(appState.currentChatId); });
+    document.getElementById('clear-history-action').addEventListener('click', async () => { hideActionSheet(); const chat = await db.get(appState.currentChatId); if (confirm(`确定要清空与“${chat.character.name}”的聊天记录吗？`)) { chat.conversation = []; await db.set(appState.currentChatId, chat); await renderChatHistory(); await renderChatList(); } });
+    document.getElementById('delete-chat-action').addEventListener('click', async () => { hideActionSheet(); const chat = await db.get(appState.currentChatId); if (confirm(`确定要永久删除与“${chat.character.name}”的聊天？`)) { await db.delete(appState.currentChatId); navigateTo('chats'); await renderChatList(); } });
+    
+    dom.messagesContainer.addEventListener('pointerdown', e => { const msgRow = e.target.closest('.message-row'); if (!msgRow) return; appState.activeMessageElement = msgRow; appState.longPressTimer = setTimeout(() => { appState.longPressTimer = null; showActionSheet(dom.sheets.messageAction); }, 500); });
+    dom.messagesContainer.addEventListener('pointerup', () => clearTimeout(appState.longPressTimer));
+    dom.messagesContainer.addEventListener('pointerleave', () => clearTimeout(appState.longPressTimer));
+    
+    document.getElementById('retract-message-action').addEventListener('click', async () => { if (appState.activeMessageElement) { const messageId = appState.activeMessageElement.dataset.messageId; const chat = await db.get(appState.currentChatId); const msgIndex = chat.conversation.findIndex(m => m.id === messageId); if (msgIndex !== -1) { const msgTime = new Date(chat.conversation[msgIndex].timestamp).getTime(); if (Date.now() - msgTime <= 2 * 60 * 1000) { chat.conversation[msgIndex].retracted = true; await db.set(appState.currentChatId, chat); await renderChatHistory(); await renderChatList(); } else { alert('只能撤回2分钟内的消息'); } } } hideActionSheet(); });
+    document.getElementById('delete-message-action').addEventListener('click', async () => { if (appState.activeMessageElement) { const messageId = appState.activeMessageElement.dataset.messageId; const chat = await db.get(appState.currentChatId); chat.conversation = chat.conversation.filter(m => m.id !== messageId); await db.set(appState.currentChatId, chat); await renderChatHistory(); await renderChatList(); } hideActionSheet(); });
+
+    document.getElementById('view-diary-action').addEventListener('click', async () => { hideActionSheet(); const chat = await db.get(appState.currentChatId); dom.diary.avatar.style.backgroundImage = `url(${chat.character.avatar})`; dom.diary.charName.textContent = `${chat.character.name}的日记`; dom.diary.content.textContent = '正在努力生成日记中...'; dom.diary.content.classList.remove('loading'); openModal(dom.diary.modal); });
+    dom.diary.generateBtn.addEventListener('click', async () => { 
+        const chat = await db.get(appState.currentChatId); dom.diary.content.textContent = '正在生成日记，请稍候...'; dom.diary.content.classList.add('loading'); 
+        const now = new Date(); const weekdays = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六']; const dateString = `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日 ${weekdays[now.getDay()]} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+        const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0); 
+        const conversationHistory = chat.conversation.filter(m => !m.retracted && new Date(m.timestamp) >= todayStart).map(m => `${m.role === 'user' ? chat.user.name : chat.character.name}: ${m.content.replace(/\[USER_IMAGE.+\]/g, '[图片]')}`).join('\n');
+        let diaryPrompt = PROMPTS.diary.replace('{CHAR_NAME}', chat.character.name).replace('{CHAR_PROMPT}', chat.character.prompt).replace('{WORLD_PROMPT}', chat.worldPrompt || '无').replace('{CONVERSATION_HISTORY}', conversationHistory.length > 0 ? conversationHistory : "今天没有发生什么特别的事.").replace('{DATE_STRING}', dateString); 
+        
+        const diaryRequestBody = {
+            model: appState.apiConfig.model,
+            temperature: 0.7
+        };
+
+        if (appState.apiConfig.protocol === 'gemini') {
+            diaryRequestBody.contents = [{ role: 'user', parts: [{ text: diaryPrompt }] }];
+        } else { // OpenAI
+            diaryRequestBody.messages = [{ role: 'user', content: diaryPrompt }];
+        }
+
+        try { 
+            const endpoint = appState.apiConfig.protocol === 'gemini' ? '/v1beta/models/gemini-pro:generateContent' : '/v1/chat/completions';
+            const response = await fetch(`${appState.apiConfig.url}${endpoint}`, { 
+                method: 'POST', 
+                headers: { 
+                    'Content-Type': 'application/json', 
+                    'X-Goog-Api-Key': appState.apiConfig.protocol === 'gemini' ? appState.apiConfig.key : undefined,
+                    'Authorization': appState.apiConfig.protocol === 'openai' ? `Bearer ${appState.apiConfig.key}` : undefined
+                }, 
+                body: JSON.stringify(diaryRequestBody) 
+            }); 
+            if (!response.ok) throw new Error(`HTTP ${response.status}`); 
+            const result = await response.json();
+            let diaryText;
+            if (appState.apiConfig.protocol === 'gemini') {
+                diaryText = result.candidates[0]?.content?.parts[0]?.text;
+            } else { // OpenAI
+                diaryText = result.choices[0].message.content;
+            }
+            dom.diary.content.textContent = diaryText.replace(/```/g, ''); 
+        } catch (error) { dom.diary.content.textContent = `生成日记失败: ${error.message}`; } finally { dom.diary.content.classList.remove('loading'); } 
+    });
+
+    dom.addChat.charAvatarPreview.addEventListener('click', () => dom.addChat.charAvatarInput.click());
+    dom.addChat.userAvatarPreview.addEventListener('click', () => dom.addChat.userAvatarInput.click());
+    dom.addChat.charAvatarInput.addEventListener('change', e => { if (e.target.files[0]) compressImage(e.target.files[0], (url) => { appState.tempCharAvatar = url; dom.addChat.charAvatarPreview.style.backgroundImage = `url(${url})`; dom.addChat.charAvatarPreview.classList.add('has-image'); }); });
+    dom.addChat.userAvatarInput.addEventListener('change', e => { if (e.target.files[0]) compressImage(e.target.files[0], (url) => { appState.tempUserAvatar = url; dom.addChat.userAvatarPreview.style.backgroundImage = `url(${url})`; dom.addChat.userAvatarPreview.classList.add('has-image'); }); });
+
+    function setupPresetAvatars(container, onSelect) { container.innerHTML = ''; PRESET_AVATARS.forEach(url => { const img = document.createElement('div'); img.className = 'preset-avatar'; img.style.backgroundImage = `url(${url})`; img.addEventListener('click', (e) => { e.stopPropagation(); onSelect(url); container.querySelectorAll('.preset-avatar').forEach(el => el.classList.remove('selected')); img.classList.add('selected'); }); container.appendChild(img); }); }
+    async function openAddChatModal(chatId = null) { const isEditing = !!chatId; const chat = isEditing ? await db.get(chatId) : {}; dom.addChat.title.textContent = isEditing ? "编辑设定" : "创建新聊天"; dom.addChat.id.value = chatId || ''; dom.addChat.worldPrompt.value = chat.worldPrompt || ''; dom.addChat.charName.value = chat.character?.name || ''; dom.addChat.charPrompt.value = chat.character?.prompt || ''; dom.addChat.firstMessageGroup.style.display = isEditing ? 'none' : 'block'; dom.addChat.charFirstMsg.value = ''; 
+    
+    // 修改：打开模态框时，不清空/重置头像，保留用户已设置的头像
+    const charAvatar = chat.character?.avatar || DEFAULT_CHAR_AVATAR;
+    appState.tempCharAvatar = charAvatar;
+    dom.addChat.charAvatarPreview.style.backgroundImage = `url(${charAvatar})`;
+    dom.addChat.charAvatarPreview.classList.add('has-image');
+
+    dom.addChat.userName.value = chat.user?.name || '我'; 
+    dom.addChat.userPrompt.value = chat.user?.prompt || ''; 
+
+    const userAvatar = chat.user?.avatar || DEFAULT_USER_AVATAR;
+    appState.tempUserAvatar = userAvatar;
+    dom.addChat.userAvatarPreview.style.backgroundImage = `url(${userAvatar})`; 
+    dom.addChat.userAvatarPreview.classList.add('has-image'); 
+    
+    openModal(dom.addChat.modal); 
+    }
+
+    // --- APP INITIALIZATION ---
+    async function initializeApp() {
+        // 从 IndexedDB 读取全局 API 配置 (使用 'globalApiConfig' 键名)
+        const savedGlobalConfig = await db.get('globalApiConfig');
+        if (savedGlobalConfig) {
+            appState.apiConfig = savedGlobalConfig;
+            // 如果模型未设置或无效，则根据协议设置默认模型
+            if (!appState.apiConfig.model) {
+                appState.apiConfig.model = appState.apiConfig.protocol === 'gemini' ? 'gemini-pro' : 'gpt-4o';
+            }
+        } else {
+            console.warn("未找到全局API配置，请在iPhone主界面的“设置”App中配置。");
+            // 可以在此处显示一个提示
+        }
+
+        setupPresetAvatars(dom.addChat.charPresetAvatars, url => { appState.tempCharAvatar = url; dom.addChat.charAvatarPreview.style.backgroundImage = `url(${url})`; dom.addChat.charAvatarPreview.classList.add('has-image'); });
+        setupPresetAvatars(dom.addChat.userPresetAvatars, url => { appState.tempUserAvatar = url; dom.addChat.userAvatarPreview.style.backgroundImage = `url(${url})`; dom.addChat.userAvatarPreview.classList.add('has-image'); });
+        await renderChatList();
+    }
+
+    initializeApp();
+});
+</script>
+</body>
+</html>
